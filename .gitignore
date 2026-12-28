@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+.DS_Store
+.env
+.env.*
+# the registry of a person never belongs here: it says which accounts they have
+registry.toml
+registry.toml.bak
+# local list of names that must never be published, one regular expression per line
+.leak-patterns

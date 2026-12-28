@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "accounts"
+description = "One command for the accounts, apps and API keys of your projects: declared once, kept in the keychain, checked, given to scripts."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/rubijn/accounts"
+
+[project.scripts]
+accounts = "accounts.cli:main"
+
+[tool.hatch.version]
+path = "accounts/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["accounts"]

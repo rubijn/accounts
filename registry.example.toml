@@ -1,0 +1,43 @@
+# Example of a registry. The real one is ~/.config/ai/accounts/registry.toml: `accounts connect`
+# creates it. It holds no secret, only names, public identifiers and where each secret is kept.
+
+# ---------- connections: <service>/<name> ----------
+
+# No storage declared: the key is in the macOS keychain, where `accounts connect` put it.
+[connection."anthropic/me"]
+provider = "anthropic"
+
+# A keychain item that existed before: read, never modified.
+[connection."elevenlabs/me"]
+provider = "elevenlabs"
+keychain = { service = "elevenlabs-api-key", account = "me" }
+
+# A field of a JSON file that existed before: read, never modified. Works on every system.
+[connection."zernio/blog"]
+provider = "zernio"
+file = { path = "~/.config/ai/zernio/blog.json", field = "ZERNIO_API_KEY" }
+
+[connection."gmail/blog"]
+provider = "gmail"
+address = "blog@example.com"
+
+# Several secrets (token, app_secret): one keychain item each.
+[connection."meta/blog"]
+provider = "meta"
+app_id = "1234567890"
+instagram = "blog.example"
+permissions = ["instagram_basic", "instagram_content_publish"]
+
+# ---------- groups: usages that several projects share ----------
+
+[group.creation]
+llm = "anthropic/me"
+voice = "elevenlabs/me"
+
+# ---------- projects: what each one uses ----------
+
+[project.blog]
+groups = ["creation"]
+publish = "zernio/blog"
+instagram = "meta/blog"
+mail = "gmail/blog"

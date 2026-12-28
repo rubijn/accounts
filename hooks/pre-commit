@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuse a commit that holds a secret, a private name or a registry. Enable once per clone: make hooks
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "✗ gitleaks not found: brew install gitleaks" >&2
+  exit 1
+fi
+
+python3 tools/check_public.py
+exec gitleaks git --pre-commit --staged --redact --no-banner .
