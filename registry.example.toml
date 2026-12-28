@@ -28,6 +28,16 @@ app_id = "1234567890"
 instagram = "blog.example"
 permissions = ["instagram_basic", "instagram_content_publish"]
 
+# A client secret kept in a JSON object, in a keychain item that existed before: name its field.
+[connection."youtube/blog"]
+provider = "youtube"
+client_id = "123-abc.apps.googleusercontent.com"
+channel = "UCexample"
+
+[connection."youtube/blog".keychain]
+client_secret = { service = "blog-youtube-client", account = "blog", field = "client_secret" }
+refresh_token = { service = "blog-youtube-token", account = "blog" }
+
 # ---------- groups: usages that several projects share ----------
 
 [group.creation]
@@ -40,4 +50,5 @@ voice = "elevenlabs/me"
 groups = ["creation"]
 publish = "zernio/blog"
 instagram = "meta/blog"
+youtube = "youtube/blog"
 mail = "gmail/blog"

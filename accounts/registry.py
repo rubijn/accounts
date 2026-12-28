@@ -278,7 +278,7 @@ def _storages(where: str, name: str, service: Service, table: dict, errors: list
             return {service.secrets[0]: storage.own(name)}
         return {secret: storage.own(name, secret) for secret in service.secrets}
     declared = table[kind]
-    simple_keys = {"service", "account"} if kind == "keychain" else {"path", "field"}
+    simple_keys = {"service", "account", "field"} if kind == "keychain" else {"path", "field"}
     if not isinstance(declared, dict) or not declared:
         errors.append(f"{where}.{kind}: expected a table")
         return {}
@@ -310,10 +310,10 @@ def _storages(where: str, name: str, service: Service, table: dict, errors: list
 
 
 def _in_keychain(where: str, place: object, errors: list[str]) -> storage.InKeychain | None:
-    if not isinstance(place, dict) or set(place) != {"service", "account"}:
-        errors.append(f"{where}: expected {{ service = \"…\", account = \"…\" }}")
+    if not isinstance(place, dict) or not {"service", "account"} <= set(place) <= {"service", "account", "field"}:
+        errors.append(f"{where}: expected {{ service = \"…\", account = \"…\" }}, and field = \"…\" when the item holds a JSON object")
         return None
-    service, account = place["service"], place["account"]
+    service, account, name = place["service"], place["account"], place.get("field")
     if not all(isinstance(v, str) and keychain.NAME.fullmatch(v) for v in (service, account)):
         errors.append(f"{where}: invalid keychain service or account")
         return None
@@ -321,7 +321,10 @@ def _in_keychain(where: str, place: object, errors: list[str]) -> storage.InKeyc
         errors.append(f"{where}: '{storage.OWN_SERVICE}' is the service of the items the tool creates; "
                       f"for that storage, declare nothing")
         return None
-    return storage.InKeychain(service, account)
+    if name is not None and not (isinstance(name, str) and name):
+        errors.append(f"{where}.field: expected a field name")
+        return None
+    return storage.InKeychain(service, account, name)
 
 
 def _in_file(where: str, place: object, errors: list[str]) -> storage.InFile | None:

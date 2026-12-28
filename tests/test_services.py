@@ -21,6 +21,7 @@ class SimpleKey(unittest.TestCase):
         "elevenlabs": ({}, "api_key", "api.elevenlabs.io"),
         "fal": ({}, "api_key", "api.fal.ai"),
         "anthropic": ({}, "api_key", "api.anthropic.com"),
+        "raindrop": ({}, "token", "api.raindrop.io"),
         "bluesky": ({"handle": "test.invalid"}, "app_password", "bsky.social"),
     }
 

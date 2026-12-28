@@ -121,6 +121,7 @@ app_secret = { service = "blog-meta-app-secret", account = "blog" }
         self.errors(z + 'keychain = { service = "s", account = "a" }\nfile = { path = "~/x.json", field = "K" }\n', "'keychain' and 'file' together")
         self.errors(z + 'keychain = { service = "accounts", account = "a" }\n', "is the service of the items the tool creates")
         self.errors(z + 'keychain = { service = "s" }\n', "expected { service")
+        self.errors(z + 'keychain = { service = "s", account = "a", field = "" }\n', "expected a field name")
         self.errors(z + 'file = { path = "/home/someone/x.json", field = "K" }\n', "starts with ~/")
         self.errors(z + 'file = { path = "~/a/../../x.json", field = "K" }\n', "starts with ~/")
         self.errors('[connection."meta/a"]\nprovider = "meta"\nkeychain = { service = "s", account = "a" }\n', "expected one table per secret")
