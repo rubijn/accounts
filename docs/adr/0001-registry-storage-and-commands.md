@@ -89,6 +89,6 @@ line as another command. So:
 
 - [x] Registry, storages, `status`, `run`, `get`, `connect`, `registry`, with their tests.
 - [x] User consent and refresh: the service `youtube` (ADR 0004).
-- [ ] Service `google`: check of the key of a service account.
+- [x] Service `google`: check of the key of a service account (ADR 0005).
 - [ ] `backup` and `restore`.
 - [ ] A regular check, with a notification.

@@ -59,10 +59,6 @@ class SimpleKey(unittest.TestCase):
             self.assertEqual(SERVICES["slack"].check({}, {"webhook_url": "https://elsewhere.invalid/x"}).state, base.REFUSED)
         call.assert_not_called()
 
-    def test_google_is_declared_without_a_check(self) -> None:
-        self.assertIsNone(SERVICES["google"].check)
-        self.assertEqual(SERVICES["google"].env, {})
-
     def test_no_variable_is_shared_by_two_services(self) -> None:
         variables = [v for service in SERVICES.values() for v in service.env]
         self.assertEqual(len(variables), len(set(variables)))

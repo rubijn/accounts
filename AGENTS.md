@@ -47,7 +47,7 @@ python3 -m accounts status --offline               # from the clone, without cal
   `accounts-test`.
 - `accounts get … --json` is a contract with other programs (README, "Use it from a script or a
   skill"; class `Contract` in `tests/test_cli.py`). A change of it is a new major version.
-- A secret the service gives by itself, after a person agrees in the browser, is named in `obtained`
-  and asked for by `obtain` (`accounts/services/youtube.py`): it is never typed.
+- A secret that is not typed is named in `obtained` and asked for by `obtain`: the service gives it after
+  a person agrees in the browser (`youtube.py`), or it is in a file the person downloaded (`google.py`).
 - A new service: a file in `accounts/services/`, its entry in `accounts/services/__init__.py`, its
   cases in `tests/test_services.py`, its row in the README.

@@ -25,9 +25,6 @@ file = { path = "~/keys/fal.json", field = "FAL_KEY" }
 provider = "gmail"
 address = "test@example.invalid"
 file = { path = "~/keys/gmail.json", field = "WORD" }
-[connection."google/a"]
-provider = "google"
-file = { path = "~/keys/google.json" }
 [connection."anthropic/new"]
 provider = "anthropic"
 [connection."meta/new"]
@@ -49,7 +46,6 @@ groups = ["creation"]
 tiktok = "zernio/a"
 instagram = "zernio/a"
 mail = "gmail/a"
-statistics = "google/a"
 [project.empty]
 """
 
@@ -63,12 +59,20 @@ class Commands(WithHome):
         self.secret_in_file("keys/fal.json", FAL_KEY=self.keys["fal"])
         self.secret_in_file("keys/gmail.json", WORD=self.keys["gmail"])
         self.secret_in_file("keys/elevenlabs.json", K=self.keys["elevenlabs"])
-        self.secret_in_file("keys/google.json", type="service_account")
         # The real keychain is never read here, and the tests pass on a system that has none.
         for name, value in (("read", None), ("available", True)):
             patch = mock.patch.object(keychain, name, return_value=value)
             patch.start()
             self.addCleanup(patch.stop)
+
+    def declare_plain(self) -> None:
+        """A service that is only declared: no check, no variable. For the tests that start no other process."""
+        plain = mock.patch.dict(SERVICES, plain=base.Service(name="plain", secrets=("credentials",), env={}))
+        plain.start()
+        self.addCleanup(plain.stop)
+        self.secret_in_file("keys/plain.json", type="plain")
+        self.registry(REGISTRY.replace("[project.empty]", 'statistics = "plain/a"\n[project.empty]\n[connection."plain/a"]\n'
+                                       'provider = "plain"\nfile = { path = "~/keys/plain.json" }'))
 
     def run_cli(self, *arguments: str) -> tuple[int, str, str]:
         output, error = io.StringIO(), io.StringIO()
@@ -84,6 +88,7 @@ class Commands(WithHome):
 
 class Status(Commands):
     def test_one_project(self) -> None:
+        self.declare_plain()
         def fake_call(url, headers=None, body=None):
             if "zernio" in url:
                 return response(200, {"accounts": [{"platform": "tiktok"}]})
@@ -97,7 +102,7 @@ class Status(Commands):
         self.assertEqual(rows["mail"][1:4], ["gmail/a", "project", "ok"])
         self.assertEqual(rows["images"][1:6], ["fal/a", "group", "creation", "refused", "key"])
         self.assertEqual(rows["llm"][1:5], ["anthropic/new", "group", "creation", "missing"])
-        self.assertEqual(rows["statistics"][1:4], ["google/a", "project", "unverified"])
+        self.assertEqual(rows["statistics"][1:4], ["plain/a", "project", "unverified"])
         self.assertEqual(code, 1)  # one key refused, one missing
         self.assertNotIn("elevenlabs/alone", output)
         self.assert_no_value(output, error)
@@ -222,8 +227,9 @@ class Contract(Commands):
         self.assertEqual((code, json.loads(output)), (0, {"GMAIL_ADDRESS": "test@example.invalid", "GMAIL_APP_PASSWORD": self.keys["gmail"]}))
 
     def test_2_nothing_to_give(self) -> None:
+        self.declare_plain()
         self.assertEqual(self.get("zernio/unknown")[0:2], (2, ""))
-        self.assertEqual(self.get("google/a")[0:2], (2, ""))  # a service without variables
+        self.assertEqual(self.get("plain/a")[0:2], (2, ""))  # a service without variables
         self.assertEqual(self.run_cli("get", "zernio/a", "api_key", "--json")[0:2], (2, ""))
         self.registry_file.unlink()
         code, output, error = self.get("zernio/a")
@@ -301,10 +307,11 @@ class Connect(Commands):
         self.write.assert_not_called()
 
     def test_a_storage_taken_over_or_a_service_without_input_is_refused(self) -> None:
+        self.declare_plain()
         code, _, error = self.connect("zernio/a", fake())
         self.assertEqual((code, self.asked), (2, []))
         self.assertIn("the tool does not modify", error)
-        self.assertEqual((self.connect("google/a", fake())[0], self.asked), (2, []))
+        self.assertEqual((self.connect("plain/a", fake())[0], self.asked), (2, []))
 
     def test_meta_guides_checks_then_stores_both_secrets(self) -> None:
         code, output, error = self.connect("meta/new", inspection=self.VALID)
@@ -386,7 +393,7 @@ class Connect(Commands):
         self.assertEqual(self.registry_file.read_text(), REGISTRY)
 
     def test_unknown_service_or_name(self) -> None:
-        for name in ("thing/a", "anthropic", "Anthropic/Me", "google/new"):
+        for name in ("thing/a", "anthropic", "Anthropic/Me", "plain/new"):
             self.assertEqual((self.connect(name, fake())[0], self.asked), (2, []), name)
 
     def test_a_new_meta_connection_in_one_go(self) -> None:
@@ -417,6 +424,18 @@ class Connect(Commands):
             self.assertIn("nothing is stored", error)
             self.write.assert_not_called()
             self.assertEqual(self.registry_file.read_text(), REGISTRY)
+
+    def test_a_secret_kept_in_a_downloaded_file(self) -> None:
+        key = json.dumps({"type": "service_account", "client_email": "reader@example.invalid", "private_key": "PRIVATE KEY " + fake()}, indent=1)
+        (self.home / "key.json").write_text(key)
+        given = dataclasses.replace(SERVICES["google"], check=lambda *_: base.Result(base.OK))
+        with mock.patch.dict(SERVICES, google=given), mock.patch.object(prompt, "field", return_value="~/key.json"):
+            with mock.patch.object(keychain, "write") as write:
+                code, output, error = self.run_cli("connect", "google/blog")
+        self.assertEqual(code, 0, error)
+        self.assertEqual((write.call_args.args[:2], json.loads(write.call_args.args[2])), (("accounts", "google/blog"), json.loads(key)))
+        self.assertNotIn("PRIVATE", output + error)
+        self.assertIn("google/blog", registry.load().connections)
 
     def test_a_new_meta_connection_without_its_app_changes_nothing(self) -> None:
         code, _, error = self.connect("meta/blog", inspection=self.VALID)
@@ -471,7 +490,7 @@ class RegistryCommand(Commands):
     def test_good(self) -> None:
         code, output, _ = self.run_cli("registry")
         self.assertEqual(code, 0)
-        self.assertIn("8 connections, 1 group, 2 projects, no error", output)
+        self.assertIn("7 connections, 1 group, 2 projects, no error", output)
 
     def test_no_registry_yet(self) -> None:
         self.registry_file.unlink()
