@@ -68,12 +68,12 @@ A connection is named `<service>/<name>`: the name is yours, and one service can
 | `elevenlabs` | `ELEVENLABS_API_KEY` | reads the account; a restricted key is `ok` |
 | `fal` | `FAL_KEY` | list of models |
 | `gmail` | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | opens an IMAP session |
+| `google` | `GOOGLE_SERVICE_ACCOUNT`, the whole key file of a service account | signs a request with the key: Google accepts it or not. `connect` asks for the path of the downloaded file |
 | `meta` | `META_ACCESS_TOKEN`, `META_APP_SECRET` | inspects the token, then lists the Instagram accounts it reaches |
 | `raindrop` | `RAINDROP_TOKEN` | reads the account |
 | `slack` | `SLACK_WEBHOOK_URL` | sends a body without text: no message is posted |
 | `youtube` | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` | asks for a one-hour access, then reads the channel. `connect` opens Google in the browser: the token is not typed |
 | `zernio` | `ZERNIO_API_KEY` | list of the connected networks |
-| `google` | none yet | none yet; the key of a service account can only be declared |
 
 Another service is one more file in `accounts/services/`: see [AGENTS.md](AGENTS.md).
 
