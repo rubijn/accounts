@@ -35,4 +35,15 @@ class Storages(WithHome):
         with mock.patch.object(keychain, "read", side_effect=keychain.KeychainError("no")), self.assertRaises(storage.Unreadable):
             storage.read(storage.own("zernio/a"))
         self.assertTrue(storage.own("zernio/a").own)
+
+    def test_field_of_a_keychain_item(self) -> None:
+        place = storage.InKeychain("blog-client", "blog", "client_secret")
+        with mock.patch.object(keychain, "read", return_value='{"client_id": "x", "client_secret": "fake", "empty": ""}'):
+            self.assertEqual(storage.read(place), "fake")
+            self.assertIsNone(storage.read(storage.InKeychain("blog-client", "blog", "empty")))
+        with mock.patch.object(keychain, "read", return_value=None):
+            self.assertIsNone(storage.read(place))
+        with mock.patch.object(keychain, "read", return_value="not JSON"), self.assertRaises(storage.Unreadable) as raised:
+            storage.read(place)
+        self.assertNotIn("not JSON", str(raised.exception).replace("not a JSON object", ""))
         self.assertFalse(storage.InKeychain("blog-zernio", "blog").own)

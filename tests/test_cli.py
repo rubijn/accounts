@@ -1,4 +1,5 @@
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from accounts import cli, editor, keychain, prompt, registry
-from accounts.services import base
+from accounts.services import SERVICES, base
 from tests.helpers import WithHome, fake
 from tests.test_services import response
 
@@ -395,6 +396,27 @@ class Connect(Commands):
         self.assertIn("Create an app for this project only", error)
         self.assertEqual(registry.load().connections["meta/blog"].fields,
                          {**fields, "permissions": ["instagram_basic", "instagram_content_publish"]})
+
+    def test_a_secret_the_service_gives_is_not_asked(self) -> None:
+        fields, token = {"client_id": "123-abc.apps.googleusercontent.com"}, fake(60)
+        given = dataclasses.replace(SERVICES["youtube"], check=lambda *_: base.Result(base.OK),
+                                    obtain=lambda fields, typed: {"refresh_token": token} if typed else {})
+        with mock.patch.dict(SERVICES, youtube=given):
+            code, output, error = self.connect("youtube/blog", fake(), fields=fields)
+        self.assertEqual((code, self.asked), (0, ["client_id", "channel", "client_secret"]))
+        self.assertEqual([c.args[1] for c in self.write.call_args_list], ["youtube/blog/client_secret", "youtube/blog/refresh_token"])
+        self.assertNotIn(token, output + error)
+        self.assertEqual(registry.load().connections["youtube/blog"].fields, fields)
+
+    def test_a_secret_the_service_does_not_give_stores_nothing(self) -> None:
+        for problem in (base.NotObtained("no agreement"), base.Unreachable("x")):
+            given = dataclasses.replace(SERVICES["youtube"], obtain=mock.Mock(side_effect=problem))
+            with mock.patch.dict(SERVICES, youtube=given):
+                code, _, error = self.connect("youtube/blog", fake(), fields={"client_id": "123-abc.apps.googleusercontent.com"})
+            self.assertEqual(code, 1)
+            self.assertIn("nothing is stored", error)
+            self.write.assert_not_called()
+            self.assertEqual(self.registry_file.read_text(), REGISTRY)
 
     def test_a_new_meta_connection_without_its_app_changes_nothing(self) -> None:
         code, _, error = self.connect("meta/blog", inspection=self.VALID)

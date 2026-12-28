@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -31,6 +32,10 @@ class Unreachable(Exception):
     """The service did not answer: this says nothing about the key."""
 
 
+class NotObtained(Exception):
+    """The service did not give the secret it was asked for. The message never quotes one."""
+
+
 @dataclass(frozen=True)
 class Response:
     code: int
@@ -44,12 +49,18 @@ class Response:
         return data if isinstance(data, dict) else {}
 
 
-def call(url: str, headers: Mapping[str, str] | None = None, body: dict | None = None) -> Response:
-    """GET, or POST of a JSON body. An HTTP error is returned, not raised."""
+def call(url: str, headers: Mapping[str, str] | None = None, body: dict | None = None,
+         form: Mapping[str, str] | None = None) -> Response:
+    """GET, or POST of a JSON body or of a form. An HTTP error is returned, not raised."""
+    data, kind = None, {}
+    if body is not None:
+        data, kind = json.dumps(body).encode(), {"Content-Type": "application/json"}
+    elif form is not None:
+        data, kind = urllib.parse.urlencode(form).encode(), {"Content-Type": "application/x-www-form-urlencoded"}
     request = urllib.request.Request(
         url,
-        data=None if body is None else json.dumps(body).encode(),
-        headers={"User-Agent": AGENT, **({} if body is None else {"Content-Type": "application/json"}), **(headers or {})},
+        data=data,
+        headers={"User-Agent": AGENT, **kind, **(headers or {})},
     )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
@@ -89,8 +100,11 @@ class Service:
     check: Callable[[Mapping[str, object], Mapping[str, str]], Result] | None = None  # (fields, secrets)
     page: str = ""  # where to create the key
     guide: Callable[[str, Mapping[str, object]], Guide] | None = None  # (name of the connection, fields)
+    obtained: tuple[str, ...] = ()  # secrets that are not typed: `obtain` asks the service for them
+    obtain: Callable[[Mapping[str, object], Mapping[str, str]], dict[str, str]] | None = None  # (fields, typed secrets)
 
     def __post_init__(self) -> None:
         assert not set(self.secrets) & set(self.fields), self.name
         assert set(self.env.values()) <= set(self.secrets) | set(self.fields), self.name
         assert set(self.required) | set(self.lists) <= set(self.fields), self.name
+        assert set(self.obtained) <= set(self.secrets) and bool(self.obtained) == bool(self.obtain), self.name

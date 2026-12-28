@@ -314,9 +314,20 @@ def _connect(declared: Registry, name: str) -> int:
         print(f"Create the key here: {service.page}", file=sys.stderr)
     values: dict[str, str] = {}
     for secret in service.secrets:
+        if secret in service.obtained:
+            continue
         values[secret] = prompt.secret(f"{secret} of {name} (what you type stays hidden): ").strip()
         if not values[secret]:
             _say("nothing typed, nothing changed")
+            return 1
+    if service.obtain:
+        try:
+            values.update(service.obtain(connection.fields, values))
+        except base.NotObtained as error:
+            _say(f"{error}: nothing is stored")
+            return 1
+        except base.Unreachable:
+            _say(f"{service.name} is unreachable: nothing is stored")
             return 1
     result = check(connection, secrets=values)
     if result.state == base.REFUSED:

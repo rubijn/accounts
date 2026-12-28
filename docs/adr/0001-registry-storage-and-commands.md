@@ -20,6 +20,7 @@ A TOML file with three sections: `connection`, `group`, `project`. A connection 
 | --- | --- | --- |
 | nothing | keychain item, service `accounts`, account = name of the connection (`connection/secret` when the service has several secrets) | yes |
 | `keychain = { service = "…", account = "…" }` | an existing keychain item | never |
+| the same with `field = "…"` | a field of the JSON object an existing item holds (ADR 0004) | never |
 | `file = { path = "~/…", field = "…" }` | a field of an existing JSON file | never |
 | `file = { path = "~/…" }` | the whole file is the secret | never |
 
@@ -87,6 +88,7 @@ line as another command. So:
 ## Tasks
 
 - [x] Registry, storages, `status`, `run`, `get`, `connect`, `registry`, with their tests.
-- [ ] Service `google`: user consent, refresh, check.
+- [x] User consent and refresh: the service `youtube` (ADR 0004).
+- [ ] Service `google`: check of the key of a service account.
 - [ ] `backup` and `restore`.
 - [ ] A regular check, with a notification.

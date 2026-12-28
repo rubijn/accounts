@@ -2,8 +2,8 @@
 
 Three storages: the keychain item the tool creates (the only one it writes; one item per secret,
 account `connection`, or `connection/secret` when the service has several secrets), a keychain item
-taken over as it is, and a file taken over as it is (one JSON field, or the whole file). A storage
-taken over is never modified.
+taken over as it is, and a file taken over as it is. In the last two, the secret is the whole content,
+or one field of the JSON object it holds. A storage taken over is never modified.
 """
 from __future__ import annotations
 
@@ -24,13 +24,14 @@ class Unreadable(Exception):
 class InKeychain:
     service: str
     account: str
+    field: str | None = None  # None: the secret is the whole item
 
     @property
     def own(self) -> bool:
         return self.service == OWN_SERVICE
 
     def describe(self) -> str:
-        return f"keychain, service '{self.service}', account '{self.account}'"
+        return f"keychain, service '{self.service}', account '{self.account}'" + (f", field {self.field}" if self.field else "")
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,10 @@ def read(storage: Storage) -> str | None:
     """The value, or None when it is not there."""
     if isinstance(storage, InKeychain):
         try:
-            return keychain.read(storage.service, storage.account) or None
+            text = keychain.read(storage.service, storage.account)
         except keychain.KeychainError as error:
             raise Unreadable(str(error)) from None
+        return _field(text, storage) if text and storage.field else text or None
     try:
         text = Path(storage.path).expanduser().read_text()
     except FileNotFoundError:
@@ -67,8 +69,12 @@ def read(storage: Storage) -> str | None:
         raise Unreadable(f"{storage.path}: {type(error).__name__}") from None
     if storage.field is None:
         return text if text.strip() else None
+    return _field(text, storage)
+
+
+def _field(text: str, storage: Storage) -> str | None:
     try:
         value = json.loads(text).get(storage.field)
     except (ValueError, AttributeError):
-        raise Unreadable(f"{storage.path}: not a JSON object") from None
+        raise Unreadable(f"{storage.describe()}: not a JSON object") from None
     return value if isinstance(value, str) and value else None
